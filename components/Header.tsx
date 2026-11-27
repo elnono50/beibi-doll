@@ -59,6 +59,8 @@ export function Header({ nav, whatsapp, instagram }: { nav: NavItem[]; whatsapp:
   }, [menu]);
 
   const accountLabel = customer.loggedIn ? "Mi cuenta" : "Ingresar";
+  // En la barra de arriba entran hasta 4 categorías + "Ver todo"; el menú del celular y la tienda muestran todas
+  const desktopNav = nav.length > 5 ? [...nav.slice(0, 4), nav[nav.length - 1]] : nav;
   const close = () => setMenu(false);
 
   // El menú se monta en <body>: dentro del header el desenfoque de fondo
@@ -117,7 +119,7 @@ export function Header({ nav, whatsapp, instagram }: { nav: NavItem[]; whatsapp:
         <nav aria-label="Principal">
           <ul className="header__nav" style={{ listStyle: "none", margin: 0, padding: 0 }}>
             <Suspense fallback={null}>
-              <NavLinks items={nav} />
+              <NavLinks items={desktopNav} />
             </Suspense>
           </ul>
           <button className="icon-btn menu-btn" aria-label="Abrir menú" aria-expanded={menu} onClick={() => setMenu(true)}>

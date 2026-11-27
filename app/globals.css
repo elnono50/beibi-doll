@@ -517,13 +517,27 @@ button.link {
   align-items: center;
   height: var(--header-h);
 }
+.header__inner > nav {
+  min-width: 0;
+  overflow: hidden; /* nunca se monta sobre el logo */
+  padding: 6px;
+  margin: -6px; /* lugar para el contorno de foco del teclado */
+}
 .header__nav {
   display: flex;
-  gap: 28px;
+  gap: 24px;
   font-size: var(--t-sm);
   letter-spacing: 0.03em;
 }
+.header__nav li {
+  min-width: 0;
+}
 .header__nav a {
+  display: block;
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-decoration: none;
   padding: 6px 0;
   border-bottom: 1px solid transparent;
@@ -575,7 +589,8 @@ button.link {
 .menu-btn {
   display: none;
 }
-@media (max-width: 900px) {
+/* Debajo de 1280 px la barra no entra con varias categorías: pasa al menú */
+@media (max-width: 1279px) {
   .header__nav {
     display: none;
   }
@@ -584,6 +599,8 @@ button.link {
     justify-self: start;
     margin-left: -10px;
   }
+}
+@media (max-width: 900px) {
   .logo {
     --logo-h: 44px;
   }
