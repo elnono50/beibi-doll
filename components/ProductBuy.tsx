@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { money } from "@/lib/format";
-import { colorHasStock, colorsOf, findVariant, imagesFor, LOW_STOCK, sizesOf } from "@/lib/stock";
+import { colorHasStock, colorsOf, findVariant, imagesFor, LOW_STOCK, sizesOf, swatchBg } from "@/lib/stock";
 import type { Product, Settings } from "@/lib/types";
 import { useCart } from "./CartProvider";
 import { CloseIcon } from "./Icons";
@@ -32,6 +32,14 @@ export function ProductBuy({
   const [qty, setQty] = useState(1);
   const [tried, setTried] = useState(false);
   const guide = useRef<HTMLDialogElement>(null);
+  const gallery = useRef<HTMLDivElement>(null);
+
+  // Si se llega desde una tarjeta con ?color=Negro, arranca en ese color
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("color");
+    if (want && want !== color && colors.some((c) => c.name === want)) setColor(want);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const sizes = sizesOf(product, hasColors ? color : undefined);
   const current = size ? findVariant(product, hasColors ? color : "", size) : undefined;
@@ -46,7 +54,14 @@ export function ProductBuy({
       : 0;
 
   function pickColor(name: string) {
+    if (name === color) return;
     setColor(name);
+    // La galería vuelve a la primera foto del color elegido (en el celular es un carrusel)
+    gallery.current?.scrollTo({ left: 0, behavior: "smooth" });
+    // El enlace queda con el color, para compartirlo tal cual
+    const url = new URL(window.location.href);
+    url.searchParams.set("color", name);
+    window.history.replaceState(window.history.state, "", url);
     setTried(false);
     // Si el talle elegido no existe o no tiene stock en el nuevo color, se limpia
     const v = size ? findVariant(product, name, size) : undefined;
@@ -80,10 +95,10 @@ export function ProductBuy({
 
   return (
     <div className="pdp">
-      <div className="gallery" aria-label="Fotos del producto">
+      <div className="gallery" aria-label={hasColors ? `Fotos del producto en ${color}` : "Fotos del producto"} ref={gallery}>
         {images.length === 0 && <div className="gallery__item" />}
         {images.map((img, i) => (
-          <div className="gallery__item" key={img.id}>
+          <div className="gallery__item gallery__item--in" key={`${color}-${img.id}`}>
             <Image
               src={img.url}
               alt={img.alt || `${product.name}, foto ${i + 1}`}
@@ -133,7 +148,7 @@ export function ProductBuy({
                     title={c.name}
                     onClick={() => pickColor(c.name)}
                   >
-                    <span style={{ background: c.hex }} />
+                    <span style={{ background: swatchBg(c) }} />
                   </button>
                 );
               })}

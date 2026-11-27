@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { saveCategories, saveSettings } from "@/app/admin/actions";
+import { saveSettings } from "@/app/admin/actions";
 import type { Category, HeroSlide, Settings } from "@/lib/types";
 import { ImageUpload } from "./ImageUpload";
 import { SaveMessage, useSave } from "./useSave";
@@ -18,7 +18,6 @@ export function HomeEditor({ settings, categories, demo }: { settings: Settings;
   const [hero, setHero] = useState<HeroSlide[]>(settings.hero);
   const [announcements, setAnnouncements] = useState<string[]>(settings.announcements);
   const [editorial, setEditorial] = useState(settings.editorial);
-  const [cats, setCats] = useState(categories);
 
   const links = [...LINKS, ...categories.map((c) => ({ href: `/tienda?categoria=${c.slug}`, label: c.name }))];
   const upd = (id: string, patch: Partial<HeroSlide>) => setHero((h) => h.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -33,21 +32,7 @@ export function HomeEditor({ settings, categories, demo }: { settings: Settings;
 
   function save() {
     run(
-      async () => {
-        const a = await saveSettings({ hero, announcements: announcements.map((x) => x.trim()).filter(Boolean), editorial });
-        if (!a.ok) return a;
-        return saveCategories(
-          cats.map((c) => ({
-            id: c.id,
-            name: c.name,
-            slug: c.slug,
-            description: c.description,
-            image_url: c.image_url ?? "",
-            sort: c.sort,
-            active: c.active,
-          })),
-        );
-      },
+      () => saveSettings({ hero, announcements: announcements.map((x) => x.trim()).filter(Boolean), editorial }),
       "Página de inicio actualizada",
       () => router.refresh(),
     );
@@ -157,40 +142,11 @@ export function HomeEditor({ settings, categories, demo }: { settings: Settings;
       </section>
 
       <section className="panel">
-        <h2>Líneas</h2>
-        <p className="panel__hint">Las primeras tres aparecen en el inicio con su foto.</p>
-        <div className="images" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
-          {cats.map((c) => (
-            <div className="img-tile" key={c.id}>
-              <div className="img-tile__pic">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {c.image_url && <img src={c.image_url} alt="" />}
-              </div>
-              <ImageUpload
-                folder="lineas"
-                demo={demo}
-                label="Cambiar foto"
-                onUploaded={([f]) => setCats((l) => l.map((x) => (x.id === c.id ? { ...x, image_url: f.url } : x)))}
-              />
-              <input
-                className="input"
-                value={c.name}
-                maxLength={60}
-                aria-label="Nombre de la línea"
-                onChange={(e) => setCats((l) => l.map((x) => (x.id === c.id ? { ...x, name: e.target.value } : x)))}
-              />
-              <textarea
-                className="textarea"
-                rows={2}
-                style={{ minHeight: 70, fontSize: "var(--t-sm)" }}
-                value={c.description}
-                maxLength={400}
-                aria-label="Descripción de la línea"
-                onChange={(e) => setCats((l) => l.map((x) => (x.id === c.id ? { ...x, description: e.target.value } : x)))}
-              />
-            </div>
-          ))}
-        </div>
+        <h2>Categorías del inicio</h2>
+        <p className="panel__hint">
+          En el inicio se muestran las primeras cuatro categorías visibles, con su foto. Para cambiarles la foto, el nombre o
+          el orden, o para crear una nueva, andá a <a href="/admin/categorias">Categorías</a>.
+        </p>
       </section>
 
       <section className="panel">

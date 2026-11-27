@@ -39,6 +39,16 @@ export function imagesFor(p: Product, color?: string): ProductImage[] {
   return own.length ? [...own, ...shared] : p.images;
 }
 
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const safeHex = (h?: string | null) => (h && HEX.test(h) ? h : null);
+
+/** Fondo del circulito: un tono, o mitad y mitad si la prenda es de dos colores. */
+export function swatchBg(c: Pick<ProductColor, "hex" | "hex2">): string {
+  const a = safeHex(c.hex) ?? "#777777";
+  const b = safeHex(c.hex2);
+  return b ? `linear-gradient(135deg, ${a} 0 50%, ${b} 50% 100%)` : a;
+}
+
 export function variantLabel(color: string, size: string) {
   return `${color ? `${color} · ` : ""}Talle ${size}`;
 }

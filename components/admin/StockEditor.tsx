@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { saveStock } from "@/app/admin/actions";
-import { colorsOf, sizesOf } from "@/lib/stock";
+import { colorsOf, sizesOf, swatchBg } from "@/lib/stock";
 import type { Product } from "@/lib/types";
 import { Stepper } from "./ProductForm";
 import { SaveMessage, useSave } from "./useSave";
@@ -49,7 +49,7 @@ export function StockEditor({ products }: { products: Product[] }) {
                       return (
                         <div key={c.name || "-"} className="stock-line">
                           <span className="stock-line__color">
-                            {c.name && <span className="dot" style={{ background: c.hex }} aria-hidden="true" />}
+                            {c.name && <span className="dot" style={{ background: swatchBg(c) }} aria-hidden="true" />}
                             {c.name || "Talles"}
                           </span>
                           {vs.map((v) => (

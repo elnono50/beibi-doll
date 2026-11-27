@@ -14,7 +14,7 @@ import type { Product, Settings } from "@/lib/types";
 import { z } from "zod";
 import { DemoError, requireAdmin } from "@/lib/auth";
 import { isDemo, SITE_URL as SITE, SUPABASE_URL } from "@/lib/config";
-import { PROVINCES } from "@/lib/format";
+import { PROVINCES, slugify } from "@/lib/format";
 import { mergeSettings } from "@/lib/defaults";
 import { sessionClient } from "@/lib/supabase/server";
 
@@ -91,6 +91,7 @@ const imageSchema = z.object({
 const productColorSchema = z.object({
   name: z.string().trim().min(1, "Poné el nombre del color").max(40),
   hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color inválido"),
+  hex2: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color inválido").nullable().optional(),
 });
 const productSchema = z
   .object({
@@ -218,7 +219,9 @@ export type CategoryInput = z.input<typeof categorySchema>;
 export async function saveCategories(list: CategoryInput[]): Promise<ActionResult> {
   return run(async () => {
     const db = await requireAdmin();
-    const cats = z.array(categorySchema).max(20).parse(list);
+    const cats = z.array(categorySchema).max(20, "Puede haber hasta 20 categorías").parse(list);
+    const slugs = cats.map((c) => c.slug);
+    if (new Set(slugs).size !== slugs.length) return { ok: false, error: "Hay dos categorías con el mismo nombre. Cambiá una." };
     for (const c of cats) {
       const row = { ...c, image_url: c.image_url || null };
       const { error } = c.id
@@ -230,10 +233,43 @@ export async function saveCategories(list: CategoryInput[]): Promise<ActionResul
   });
 }
 
+/** Crea una categoría desde la ficha de un producto (sólo con el nombre). */
+export async function createCategory(name: string): Promise<ActionResult> {
+  return run(async () => {
+    const db = await requireAdmin();
+    const label = z.string().trim().min(1, "Poné un nombre").max(60).parse(name);
+    const base = slugify(label).slice(0, 50) || "categoria";
+    const { data: rows, error: e1 } = await db.from("categories").select("slug, sort");
+    if (e1) throw new Error(e1.message);
+    if ((rows ?? []).length >= 20) return { ok: false, error: "Puede haber hasta 20 categorías." };
+    const taken = new Set((rows ?? []).map((r) => r.slug));
+    let slug = base;
+    for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+    const sort = Math.min(100, Math.max(-1, ...(rows ?? []).map((r) => r.sort ?? 0)) + 1);
+    const { data, error } = await db
+      .from("categories")
+      .insert({ name: label, slug, description: "", image_url: null, sort, active: true })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    refresh();
+    return { ok: true, id: data.id };
+  });
+}
+
+/** Sólo se borra si no tiene productos: así ninguna prenda queda sin categoría por error. */
 export async function deleteCategory(id: string): Promise<ActionResult> {
   return run(async () => {
     const db = await requireAdmin();
     z.string().uuid().parse(id);
+    const { count, error: e1 } = await db.from("products").select("id", { count: "exact", head: true }).eq("category_id", id);
+    if (e1) throw new Error(e1.message);
+    if (count) {
+      return {
+        ok: false,
+        error: `Tiene ${count} ${count === 1 ? "producto" : "productos"}. Pasalos a otra categoría o, si sólo querés que no se vea, ocultala.`,
+      };
+    }
     const { error } = await db.from("categories").delete().eq("id", id);
     if (error) throw new Error(error.message);
     refresh();

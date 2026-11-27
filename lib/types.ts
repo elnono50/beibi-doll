@@ -1,4 +1,5 @@
-export type ProductColor = { name: string; hex: string };
+/** hex2: segundo tono para estampados o combinados (círculo mitad y mitad). */
+export type ProductColor = { name: string; hex: string; hex2?: string | null };
 
 export type Category = {
   id: string;

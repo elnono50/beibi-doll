@@ -992,8 +992,8 @@ button.link {
 .card {
   display: grid;
   gap: 12px;
-  text-decoration: none;
   align-content: start;
+  min-width: 0;
 }
 .card__img {
   position: relative;
@@ -1026,13 +1026,68 @@ button.link {
   font-weight: 500;
   line-height: 1.3;
 }
+.card__link {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  text-decoration: none;
+  color: inherit;
+}
+/* Circulitos de color tocables: cambian la foto de la tarjeta */
 .card__swatches {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
-  margin-top: 4px;
+  gap: 2px;
+  margin: -8px 0 0 -6px;
   font-size: var(--t-xs);
   color: var(--sea-mute);
+}
+.card__dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.card__dot span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(237, 234, 231, 0.5);
+  transition: transform 0.2s var(--ease);
+}
+.card__dot::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  transition: border-color 0.2s var(--ease);
+}
+.card__dot[aria-pressed="true"]::after {
+  border-color: var(--sea);
+}
+@media (hover: hover) {
+  .card__dot:hover span {
+    transform: scale(1.15);
+  }
+}
+.card__dot--out span {
+  opacity: 0.45;
+}
+.card__more {
+  padding: 0 6px;
+  color: var(--sea-mute);
+  text-decoration: none;
+}
+.card__more:hover {
+  color: var(--sea);
 }
 .dot {
   display: inline-block;
@@ -1040,7 +1095,7 @@ button.link {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(237, 234, 231, 0.3);
+  box-shadow: inset 0 0 0 1px rgba(237, 234, 231, 0.45);
 }
 .card__meta {
   font-size: var(--t-sm);
@@ -2445,4 +2500,19 @@ main:has(.tag-stage) + .news {
 .cf-box {
   grid-column: 1 / -1;
   min-height: 0;
+}
+
+/* Al cambiar de color, las fotos nuevas entran suave */
+.gallery__item--in {
+  animation: gallery-in 0.35s var(--ease) both;
+}
+@keyframes gallery-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery__item--in {
+    animation: none;
+  }
 }

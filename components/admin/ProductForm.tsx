@@ -2,22 +2,23 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { deleteProduct, saveProduct, type ProductInput } from "@/app/admin/actions";
+import { createCategory, deleteProduct, saveProduct, type ProductInput } from "@/app/admin/actions";
 import { slugify } from "@/lib/format";
-import { sizesOf } from "@/lib/stock";
+import { sizesOf, swatchBg } from "@/lib/stock";
 import type { Category, Product } from "@/lib/types";
 import { ImageUpload } from "./ImageUpload";
 import { SaveMessage, useSave } from "./useSave";
 
-type C = { key: string; name: string; hex: string };
+type C = { key: string; name: string; hex: string; hex2: string | null };
 type S = { key: string; label: string };
 type Cell = { id?: string; stock: number; was?: number };
 type I = { id?: string; key: string; url: string; path?: string | null; alt: string; color: string };
 
 const NO_COLOR = "_";
-const PRESET_COLORS: { name: string; hex: string }[] = [
+const PRESET_COLORS: { name: string; hex: string; hex2?: string }[] = [
   { name: "Negro", hex: "#111111" },
   { name: "Blanco", hex: "#F2F0EC" },
+  { name: "Blanco y negro", hex: "#F2F0EC", hex2: "#111111" },
   { name: "Bordó", hex: "#5E1224" },
   { name: "Rojo", hex: "#B3122E" },
   { name: "Chocolate", hex: "#4A2C20" },
@@ -98,8 +99,9 @@ export function ProductForm({
   const [sort, setSort] = useState(product?.sort ?? 0);
 
   // Colores y talles. Las claves internas no cambian aunque se renombre un color o un talle.
-  const initColors: C[] = (product?.colors ?? []).map((c) => ({ key: k(), name: c.name, hex: c.hex }));
-  const initSizes: S[] = (product ? sizesOf(product) : ["S", "M", "L", "XL"]).map((label) => ({ key: k(), label }));
+  // Claves fijas para lo que viene de la base (iguales en el servidor y en el navegador)
+  const initColors: C[] = (product?.colors ?? []).map((c, i) => ({ key: `c${i}`, name: c.name, hex: c.hex, hex2: c.hex2 ?? null }));
+  const initSizes: S[] = (product ? sizesOf(product) : ["S", "M", "L", "XL"]).map((label, i) => ({ key: `s${i}`, label }));
   const [colors, setColors] = useState<C[]>(initColors);
   const [sizes, setSizes] = useState<S[]>(initSizes);
   const [cells, setCells] = useState<Record<string, Cell>>(() => {
@@ -113,11 +115,40 @@ export function ProductForm({
   });
   const [newSize, setNewSize] = useState("");
   const [images, setImages] = useState<I[]>(
-    product?.images.map((i) => ({ id: i.id, key: i.id, url: i.url, path: i.path, alt: i.alt, color: i.color ?? "" })) ?? [],
+    // En la base la foto guarda el nombre del color; acá se usa la clave interna del color
+    product?.images.map((i) => ({
+      id: i.id,
+      key: i.id,
+      url: i.url,
+      path: i.path,
+      alt: i.alt,
+      color: initColors.find((c) => c.name === i.color)?.key ?? "",
+    })) ?? [],
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Color con el que se marcan las fotos que se suben ahora
+  const [uploadColor, setUploadColor] = useState("");
+  // Categorías (se pueden crear desde acá sin salir del producto)
+  const [cats, setCats] = useState(categories);
+  const [newCat, setNewCat] = useState<string | null>(null);
+  const [catMsg, setCatMsg] = useState("");
+  const [catBusy, setCatBusy] = useState(false);
 
-  const rowsOfColors: { key: string; name: string; hex?: string }[] = colors.length
+  async function addCategory() {
+    const label = (newCat ?? "").trim();
+    if (!label) return setCatMsg("Escribí el nombre de la categoría.");
+    setCatBusy(true);
+    setCatMsg("");
+    const r = await createCategory(label);
+    setCatBusy(false);
+    if (!r.ok || !r.id) return setCatMsg(r.ok ? "No se pudo crear." : r.error);
+    setCats((l) => [...l, { id: r.id!, slug: slugify(label), name: label, description: "", image_url: null, sort: l.length, active: true }]);
+    setCategoryId(r.id);
+    setNewCat(null);
+    router.refresh();
+  }
+
+  const rowsOfColors: { key: string; name: string; hex?: string; hex2?: string | null }[] = colors.length
     ? colors
     : [{ key: NO_COLOR, name: "" }];
   const stockOf = (c: string, sz: string) => cells[cellKey(c, sz)]?.stock ?? 0;
@@ -125,7 +156,7 @@ export function ProductForm({
     setCells((m) => ({ ...m, [cellKey(c, sz)]: { ...(m[cellKey(c, sz)] ?? {}), stock: n } }));
   const totalStock = rowsOfColors.reduce((a, c) => a + sizes.reduce((b, sz) => b + stockOf(c.key, sz.key), 0), 0);
 
-  function addColor(name = "", hex = "#111111") {
+  function addColor(name = "", hex = "#111111", hex2: string | null = null) {
     if (colors.length >= 20) return;
     if (name && colors.some((c) => c.name.toLowerCase() === name.toLowerCase())) return;
     const key = k();
@@ -140,11 +171,14 @@ export function ProductForm({
         return out;
       });
     }
-    setColors((l) => [...l, { key, name, hex }]);
+    setColors((l) => [...l, { key, name, hex, hex2 }]);
   }
 
   function removeColor(key: string) {
     setColors((l) => l.filter((c) => c.key !== key));
+    // Las fotos de ese color pasan a ser de "todos los colores"
+    setImages((l) => l.map((im) => (im.color === key ? { ...im, color: "" } : im)));
+    if (uploadColor === key) setUploadColor("");
     setCells((m) => Object.fromEntries(Object.entries(m).filter(([ck]) => !ck.startsWith(`${key}|`))));
   }
 
@@ -206,7 +240,7 @@ export function ProductForm({
       category_id: categoryId || null,
       price: priceN,
       compare_at_price: toInt(compare),
-      colors: colors.map((c) => ({ name: c.name.trim(), hex: c.hex })),
+      colors: colors.map((c) => ({ name: c.name.trim(), hex: c.hex, hex2: c.hex2 })),
       weight_g: toInt(weight) ?? 300,
       description,
       details,
@@ -252,14 +286,54 @@ export function ProductForm({
             <div className="row-2">
               <label className="field">
                 <span>Categoría</span>
-                <select className="select input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <select
+                  className="select input"
+                  value={newCat !== null ? "__new" : categoryId}
+                  onChange={(e) => {
+                    if (e.target.value === "__new") {
+                      setNewCat("");
+                      setCatMsg("");
+                    } else {
+                      setNewCat(null);
+                      setCategoryId(e.target.value);
+                    }
+                  }}
+                >
                   <option value="">Sin categoría</option>
-                  {categories.map((c) => (
+                  {cats.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
+                      {c.active ? "" : " (oculta)"}
                     </option>
                   ))}
+                  {!demo && <option value="__new">+ Crear categoría nueva…</option>}
                 </select>
+                {newCat !== null && (
+                  <span className="inline-create">
+                    <input
+                      className="input"
+                      value={newCat}
+                      maxLength={60}
+                      autoFocus
+                      placeholder="Ej.: Bodys & catsuits"
+                      aria-label="Nombre de la categoría nueva"
+                      onChange={(e) => setNewCat(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addCategory();
+                        }
+                      }}
+                    />
+                    <button type="button" className="btn btn--sm" onClick={addCategory} disabled={catBusy}>
+                      {catBusy ? "Creando…" : "Crear"}
+                    </button>
+                    <button type="button" className="link" onClick={() => setNewCat(null)}>
+                      Cancelar
+                    </button>
+                  </span>
+                )}
+                {catMsg && <small className="field__error">{catMsg}</small>}
               </label>
               <label className="field">
                 <span>Peso con embalaje (gramos)</span>
@@ -288,9 +362,20 @@ export function ProductForm({
           <section className="panel">
             <h2>Fotos</h2>
             <p className="panel__hint">
-              La primera es la portada. La segunda aparece al pasar el mouse en la tienda. Si marcás una foto con un color,
-              se muestra cuando la clienta elige ese color.
+              La primera es la portada. La segunda aparece al pasar el mouse en la tienda.
+              {colors.length > 0 &&
+                " Marcá cada foto con su color: cuando la clienta toca ese circulito, ve sólo las fotos de ese color (más las de “Todos los colores”)."}
             </p>
+            {colors.length > 0 && (() => {
+              const missing = colors.filter((c) => c.name.trim() && !images.some((im) => im.color === c.key));
+              return missing.length > 0 && images.length > 0 ? (
+                <p className="notice" style={{ fontSize: "var(--t-sm)" }}>
+                  {missing.length === 1 ? "Este color no tiene" : "Estos colores no tienen"} fotos propias:{" "}
+                  <b>{missing.map((c) => c.name).join(", ")}</b>. Si la clienta {missing.length === 1 ? "lo" : "los"} elige,
+                  ve todas las fotos.
+                </p>
+              ) : null;
+            })()}
             <div className="images">
               {images.map((im, i) => (
                 <div className="img-tile" key={im.key}>
@@ -298,6 +383,15 @@ export function ProductForm({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={im.url} alt="" />
                     {i === 0 && <span className="img-tile__badge">Portada</span>}
+                    {(() => {
+                      const c = colors.find((x) => x.key === im.color);
+                      return c ? (
+                        <span className="img-tile__color" title={c.name}>
+                          <span className="dot" style={{ background: swatchBg(c) }} aria-hidden="true" />
+                          {c.name}
+                        </span>
+                      ) : null;
+                    })()}
                   </div>
                   <input
                     className="input"
@@ -336,14 +430,31 @@ export function ProductForm({
                 </div>
               ))}
               {images.length < 12 && (
-                <ImageUpload
-                  folder="productos"
-                  multiple
-                  demo={demo}
-                  onUploaded={(files) =>
-                    setImages((l) => [...l, ...files.map((f) => ({ key: k(), url: f.url, path: f.path, alt: name, color: "" }))].slice(0, 12))
-                  }
-                />
+                <div className="upload-slot">
+                  <ImageUpload
+                    folder="productos"
+                    multiple
+                    demo={demo}
+                    onUploaded={(files) =>
+                      setImages((l) =>
+                        [...l, ...files.map((f) => ({ key: k(), url: f.url, path: f.path, alt: name, color: uploadColor }))].slice(0, 12),
+                      )
+                    }
+                  />
+                  {colors.length > 0 && (
+                    <label className="field upload-slot__color">
+                      <span>Las fotos que subas son del color</span>
+                      <select className="select input" value={uploadColor} onChange={(e) => setUploadColor(e.target.value)}>
+                        <option value="">Todos</option>
+                        {colors.map((c) => (
+                          <option key={c.key} value={c.key}>
+                            {c.name || "Color sin nombre"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
               )}
             </div>
           </section>
@@ -403,17 +514,33 @@ export function ProductForm({
 
           <section className="panel">
             <h2>Colores</h2>
-            <p className="panel__hint">Cada color tiene su propio stock por talle. Si la prenda viene en un solo color, podés no cargar ninguno.</p>
+            <p className="panel__hint">
+              Cada color es un circulito en la tienda, con su propio stock por talle y sus fotos. Si es estampada o de dos colores,
+              sumale un segundo tono y el circulito se ve mitad y mitad. Si la prenda viene en un solo color, podés no cargar ninguno.
+            </p>
             {colors.map((c) => (
               <div className="color-row" key={c.key}>
-                <label className="color-pick" style={{ background: c.hex }}>
-                  <input
-                    type="color"
-                    value={c.hex}
-                    aria-label={`Tono del color ${c.name || "nuevo"}`}
-                    onChange={(e) => setColors((l) => l.map((x) => (x.key === c.key ? { ...x, hex: e.target.value } : x)))}
-                  />
-                </label>
+                <span className="color-pair">
+                  <label className="color-pick" style={{ background: c.hex }} title="Tono principal">
+                    <input
+                      type="color"
+                      value={c.hex}
+                      aria-label={`Tono principal de ${c.name || "el color nuevo"}`}
+                      onChange={(e) => setColors((l) => l.map((x) => (x.key === c.key ? { ...x, hex: e.target.value } : x)))}
+                    />
+                  </label>
+                  {c.hex2 ? (
+                    <label className="color-pick color-pick--second" style={{ background: c.hex2 }} title="Segundo tono">
+                      <input
+                        type="color"
+                        value={c.hex2}
+                        aria-label={`Segundo tono de ${c.name || "el color nuevo"}`}
+                        onChange={(e) => setColors((l) => l.map((x) => (x.key === c.key ? { ...x, hex2: e.target.value } : x)))}
+                      />
+                    </label>
+                  ) : null}
+                </span>
+                <span className="swatch-preview" style={{ background: swatchBg(c) }} aria-hidden="true" title="Así se ve en la tienda" />
                 <input
                   className="input"
                   value={c.name}
@@ -422,15 +549,26 @@ export function ProductForm({
                   aria-label="Nombre del color"
                   onChange={(e) => setColors((l) => l.map((x) => (x.key === c.key ? { ...x, name: e.target.value } : x)))}
                 />
-                <button type="button" className="link" onClick={() => removeColor(c.key)} aria-label={`Quitar color ${c.name}`}>
-                  Quitar
-                </button>
+                <span className="color-row__actions">
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() =>
+                      setColors((l) => l.map((x) => (x.key === c.key ? { ...x, hex2: x.hex2 ? null : x.hex === "#111111" ? "#F2F0EC" : "#111111" } : x)))
+                    }
+                  >
+                    {c.hex2 ? "Un tono" : "+ 2º tono"}
+                  </button>
+                  <button type="button" className="link" onClick={() => removeColor(c.key)} aria-label={`Quitar color ${c.name}`}>
+                    Quitar
+                  </button>
+                </span>
               </div>
             ))}
             <div className="chips" aria-label="Agregar un color rápido">
               {PRESET_COLORS.filter((p) => !colors.some((c) => c.name.toLowerCase() === p.name.toLowerCase())).map((p) => (
-                <button key={p.name} type="button" className="chip" onClick={() => addColor(p.name, p.hex)}>
-                  <span className="dot" style={{ background: p.hex }} aria-hidden="true" />+ {p.name}
+                <button key={p.name} type="button" className="chip" onClick={() => addColor(p.name, p.hex, p.hex2 ?? null)}>
+                  <span className="dot" style={{ background: swatchBg(p) }} aria-hidden="true" />+ {p.name}
                 </button>
               ))}
               <button type="button" className="chip" onClick={() => addColor()}>
@@ -504,7 +642,7 @@ export function ProductForm({
                 <div className="stock-block" key={c.key}>
                   {c.key !== NO_COLOR && (
                     <b className="stock-block__title">
-                      <span className="dot" style={{ background: c.hex }} aria-hidden="true" />
+                      <span className="dot" style={{ background: swatchBg({ hex: c.hex ?? "#777777", hex2: c.hex2 }) }} aria-hidden="true" />
                       {c.name || "Color sin nombre"}
                     </b>
                   )}

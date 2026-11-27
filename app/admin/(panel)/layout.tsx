@@ -15,6 +15,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { href: "/admin", label: "Resumen" },
     { href: "/admin/pedidos", label: "Pedidos", count: counts.toPrepare },
     { href: "/admin/productos", label: "Productos" },
+    { href: "/admin/categorias", label: "Categorías" },
     { href: "/admin/stock", label: "Stock" },
     { href: "/admin/inicio", label: "Página de inicio" },
     { href: "/admin/ajustes", label: "Envíos y pagos" },

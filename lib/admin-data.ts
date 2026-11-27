@@ -229,3 +229,13 @@ export async function adminStockDemand(db: Db): Promise<AlertDemand[]> {
   }
   return [...map.values()].sort((a, b) => b.count - a.count);
 }
+
+/** Cuántos productos tiene cada categoría (para no borrar una con prendas). */
+export async function adminCategoryCounts(db: Db): Promise<Record<string, number>> {
+  const rows: { category_id: string | null }[] = demoOnly(db)
+    ? DEMO_PRODUCTS.map((p) => ({ category_id: p.category_id }))
+    : ((await db.from("products").select("category_id")).data ?? []);
+  const out: Record<string, number> = {};
+  for (const r of rows) if (r.category_id) out[r.category_id] = (out[r.category_id] ?? 0) + 1;
+  return out;
+}

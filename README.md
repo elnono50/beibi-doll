@@ -28,9 +28,13 @@ Sin variables de entorno el sitio arranca en **vista previa**: catálogo y fotos
    - Webhooks: URL `https://DOMINIO/api/mp/webhook`, evento **Pagos**. Copiar la clave secreta a `MP_WEBHOOK_SECRET`.
 5. Entrar a `/admin`, completar **Envíos y pagos** (tarifas de Vía Cargo, alias, CBU, WhatsApp, datos legales) y cargar los productos.
 
+## Categorías
+
+Panel > **Categorías**: crear, renombrar, poner foto, ordenar (el orden del menú), ocultar del menú y borrar (sólo si no tiene productos). También se puede crear una categoría desde la ficha de un producto ("+ Crear categoría nueva…"). Las primeras cuatro visibles aparecen en el inicio. Hasta 20.
+
 ## Productos: colores y talles
 
-Cada prenda tiene colores (nombre + tono) y talles. Cada combinación color + talle tiene su propio stock y su aviso de "Avisame cuando vuelva". Las fotos se pueden marcar por color: cuando la clienta elige un color, la galería muestra esas fotos primero. El peso de cada prenda se usa para calcular el envío.
+Cada prenda tiene colores (nombre + tono, o dos tonos para estampados: el circulito se ve mitad y mitad) y talles. Cada combinación color + talle tiene su propio stock y su aviso de "Avisame cuando vuelva". Las fotos se marcan por color (al subirlas se elige de qué color son): cuando la clienta toca un circulito, en la tarjeta de la tienda cambia la foto y en la ficha la galería muestra sólo las fotos de ese color (más las marcadas "Todos"). El enlace queda con `?color=` para compartirlo tal cual. El peso de cada prenda se usa para calcular el envío.
 
 ## Envíos
 

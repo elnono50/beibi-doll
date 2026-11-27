@@ -180,6 +180,7 @@ const seeds: Seed[] = [
     imgs: [
       ["1788200366432-d027e8961bee", "Remera corta negra con anteojos de sol", "Negro"],
       ["1788200588411-0d6bc9e6159f", "Remera corta negra sentada en un bolardo", "Negro"],
+      ["1616006897093-5e4635c0de35", "Remera blanca frente a una reja negra", "Blanco"],
     ],
     sizes: LETRAS,
     rows: [

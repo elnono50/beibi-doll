@@ -1,47 +1,85 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { money } from "@/lib/format";
-import { colorsOf, LOW_STOCK, stockSummary } from "@/lib/stock";
+import { colorHasStock, colorsOf, imagesFor, LOW_STOCK, stockSummary, swatchBg } from "@/lib/stock";
 import type { Product } from "@/lib/types";
 
+const MAX_DOTS = 5;
+
+/**
+ * Tarjeta de producto. Si la prenda tiene varios colores, los circulitos se pueden tocar:
+ * cambian la foto de la tarjeta y el enlace abre la ficha ya en ese color.
+ */
 export function ProductCard({ product, priority }: { product: Product; priority?: boolean }) {
-  const [a, b] = product.images;
+  const colors = colorsOf(product);
+  const [picked, setPicked] = useState<string>();
+  const shown = picked ? imagesFor(product, picked) : product.images;
+  const [a, b] = shown;
   const { total, soldOut } = stockSummary(product);
   const off =
     product.compare_at_price && product.compare_at_price > product.price
       ? Math.round((1 - product.price / product.compare_at_price) * 100)
       : 0;
   const tag = soldOut ? "Sin stock" : off ? `−${off}%` : total > 0 && total <= LOW_STOCK ? "Últimas" : null;
-  const colors = colorsOf(product);
+  const href = `/producto/${product.slug}${picked ? `?color=${encodeURIComponent(picked)}` : ""}`;
 
   return (
-    <Link href={`/producto/${product.slug}`} className="card">
-      <div className="card__img">
-        {a && (
-          <Image src={a.url} alt={a.alt || product.name} fill sizes="(max-width: 760px) 50vw, 25vw" priority={priority} />
-        )}
-        {b && <Image src={b.url} alt="" fill sizes="(max-width: 760px) 50vw, 25vw" className="card__alt" />}
-        {tag && (
-          <span className={`mini-tag${soldOut ? " mini-tag--sold" : ""}`}>
-            <span>{tag}</span>
+    <article className="card">
+      <Link href={href} className="card__link">
+        <div className="card__img">
+          {a && (
+            <Image
+              key={a.id}
+              src={a.url}
+              alt={a.alt || product.name}
+              fill
+              sizes="(max-width: 760px) 50vw, 25vw"
+              priority={priority}
+            />
+          )}
+          {b && <Image key={`alt-${b.id}`} src={b.url} alt="" fill sizes="(max-width: 760px) 50vw, 25vw" className="card__alt" />}
+          {tag && (
+            <span className={`mini-tag${soldOut ? " mini-tag--sold" : ""}`}>
+              <span>{tag}</span>
+            </span>
+          )}
+        </div>
+        <div className="card__body">
+          <span className="card__name">{product.name}</span>
+          <span className="price">
+            {money(product.price)}
+            {off > 0 && <s>{money(product.compare_at_price!)}</s>}
           </span>
-        )}
-      </div>
-      <div className="card__body">
-        <span className="card__name">{product.name}</span>
-        <span className="price">
-          {money(product.price)}
-          {off > 0 && <s>{money(product.compare_at_price!)}</s>}
-        </span>
-        {colors.length > 1 && (
-          <span className="card__swatches" aria-label={`${colors.length} colores: ${colors.map((c) => c.name).join(", ")}`}>
-            {colors.slice(0, 5).map((c) => (
-              <span key={c.name} className="dot" style={{ background: c.hex }} aria-hidden="true" />
-            ))}
-            {colors.length > 5 && <span aria-hidden="true">+{colors.length - 5}</span>}
-          </span>
-        )}
-      </div>
-    </Link>
+        </div>
+      </Link>
+      {colors.length > 1 && (
+        <div className="card__swatches" role="group" aria-label={`Colores de ${product.name}`}>
+          {colors.slice(0, MAX_DOTS).map((c) => {
+            const out = !colorHasStock(product, c.name);
+            return (
+              <button
+                key={c.name}
+                type="button"
+                className={`card__dot${out ? " card__dot--out" : ""}`}
+                aria-pressed={picked === c.name}
+                aria-label={`Ver en ${c.name}${out ? " (sin stock)" : ""}`}
+                title={c.name}
+                onClick={() => setPicked((p) => (p === c.name ? undefined : c.name))}
+              >
+                <span style={{ background: swatchBg(c) }} />
+              </button>
+            );
+          })}
+          {colors.length > MAX_DOTS && (
+            <Link href={`/producto/${product.slug}`} className="card__more" aria-label={`Ver los ${colors.length} colores`}>
+              +{colors.length - MAX_DOTS}
+            </Link>
+          )}
+        </div>
+      )}
+    </article>
   );
 }
