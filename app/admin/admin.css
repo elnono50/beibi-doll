@@ -87,6 +87,106 @@
   text-align: left;
   font-size: var(--t-sm);
 }
+/* Partes que sólo existen en celular */
+.admin-top,
+.admin-backdrop,
+.admin-side__close {
+  display: none;
+}
+.admin-side__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.admin-top {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 60px;
+  padding: 0 var(--gutter);
+  background: rgba(8, 7, 10, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.admin-top .logo {
+  --logo-h: 34px;
+  justify-self: center;
+}
+.admin-top__menu {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-left: -8px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--sea);
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+.admin-top__menu:active {
+  background: rgba(237, 234, 231, 0.08);
+}
+.admin-top__badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--gold);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+}
+.admin-top__here {
+  justify-self: end;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-xs);
+  color: var(--sea-mute);
+}
+.admin-side__close {
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -6px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--sea);
+}
+.admin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(0, 0, 0, 0.6);
+  animation: admin-fade 0.2s ease both;
+}
+@keyframes admin-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-side,
+  .admin-side.is-open {
+    transition: none;
+  }
+  .admin-backdrop {
+    animation: none;
+  }
+}
+
 .admin-main {
   padding: clamp(20px, 3vw, 40px);
   display: grid;
@@ -554,42 +654,46 @@ a.stat:hover {
   .kind-picker {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Barra de arriba + menú que se despliega desde el costado */
+  .admin-top {
+    display: grid;
+  }
   .admin-side {
-    position: sticky;
-    height: auto;
-    z-index: 30;
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    padding: 10px var(--gutter);
-    overflow-x: auto;
-    scrollbar-width: none;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(86vw, 320px);
+    height: 100dvh;
+    gap: 22px;
+    padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.28s var(--ease),
+      visibility 0s linear 0.28s;
   }
-  .admin-side::-webkit-scrollbar {
-    display: none;
+  .admin-side.is-open {
+    transform: none;
+    visibility: visible;
+    box-shadow: 24px 0 60px rgba(0, 0, 0, 0.55);
+    transition: transform 0.28s var(--ease);
   }
-  .admin-side .logo {
-    --logo-h: 38px;
-    padding: 0;
-    flex: none;
+  .admin-side__close {
+    display: inline-grid;
   }
-  .admin-side .logo small,
-  .admin-side__foot span {
-    display: none;
-  }
-  .admin-nav {
-    display: flex;
-    gap: 2px;
+  .admin-backdrop {
+    display: block;
   }
   .admin-nav a {
-    white-space: nowrap;
-    padding: 8px 10px;
-    gap: 6px;
+    padding: 13px 14px;
+    font-size: 1rem;
   }
   .admin-side__foot {
-    margin: 0 0 0 auto;
-    display: flex;
-    flex: none;
+    padding: 16px 14px 4px;
+    border-top: 1px solid var(--line);
+    gap: 14px;
   }
   .slide-card {
     grid-template-columns: minmax(0, 1fr);
